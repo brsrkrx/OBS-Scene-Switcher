@@ -1,0 +1,14 @@
+{
+  "name": "obs-scene-switcher",
+  "version": "1.1.4-beta.2",
+  "private": true,
+  "description": "OBS Scene Switcher Server",
+  "main": "oss_server.js",
+  "scripts": {
+    "start": "node oss_server.js"
+  },
+  "dependencies": {
+    "puppeteer-core": "^23.11.1",
+    "ws": "^8.21.1"
+  }
+}

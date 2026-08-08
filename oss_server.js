@@ -9,6 +9,7 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { execSync } = require('child_process');
 const readline = require('readline');
 
@@ -101,6 +102,7 @@ try {
     JOYSTICK_CLIENT_SECRET: config.platforms.joystick.clientSecret,
     ENABLE_STRIPCHAT: config.platforms.stripchat?.enabled ?? false,
     SC_USERNAME: config.platforms.stripchat?.username || '',
+    SC_LOCAL_TOKEN: config.platforms.stripchat?.localToken || '',
     ENABLE_TWITCH: config.platforms.twitch?.enabled ?? false,
     TWITCH_CLIENT_ID: config.platforms.twitch?.clientId || '',
     TWITCH_ACCESS_TOKEN: config.platforms.twitch?.accessToken || '',
@@ -399,7 +401,13 @@ const server = http.createServer((req, res) => {
   // Connection status endpoint (polled by editor)
   if (req.url === '/status' && req.method === 'GET') {
     res.writeHead(200, { ...headers, 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ server: 'oss_server.js', overlayClients: clients.length }));
+    res.end(JSON.stringify({
+      server: 'oss_server.js',
+      overlayClients: clients.length,
+      stripchatEnabled: CONFIG.ENABLE_STRIPCHAT,
+      stripchatExtensionConnected: isStripchatExtensionConnected(),
+      stripchatExtensionLoggedIn: isStripchatExtensionConnected() && stripchatExtensionLoggedIn
+    }));
     return;
   }
 
@@ -510,6 +518,57 @@ const server = http.createServer((req, res) => {
     return;
   }
   
+  // StripChat browser extension POSTs tips here (see stripchat-extension/). Guarded by a
+  // per-install token instead of isAllowedOrigin, since the caller is a chrome-extension://
+  // origin, not the editor/overlay.
+  if (req.url === '/api/stripchat-tip' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      if (!CONFIG.ENABLE_STRIPCHAT) { res.writeHead(404, headers); res.end(); return; }
+      try {
+        const data = JSON.parse(body);
+        if (!CONFIG.SC_LOCAL_TOKEN || data.token !== CONFIG.SC_LOCAL_TOKEN) {
+          res.writeHead(401, headers); res.end(JSON.stringify({ error: 'Invalid token' })); return;
+        }
+        if (!data.id || !data.username || !data.amount) {
+          res.writeHead(400, headers); res.end(JSON.stringify({ error: 'Missing id/username/amount' })); return;
+        }
+        markStripchatExtensionSeen();
+        processStripchatTip({
+          id: data.id,
+          userData: { username: data.username },
+          details: { amount: data.amount, body: '', isAnonymous: false }
+        });
+        res.writeHead(200, headers); res.end(JSON.stringify({ success: true }));
+      } catch (err) {
+        res.writeHead(400, headers); res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+    return;
+  }
+
+  // StripChat extension pings this periodically just to signal it's alive/connected —
+  // lets the editor and server console show connection status without waiting for a real tip.
+  if (req.url === '/api/stripchat-ping' && req.method === 'POST') {
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      if (!CONFIG.ENABLE_STRIPCHAT) { res.writeHead(404, headers); res.end(); return; }
+      try {
+        const data = JSON.parse(body);
+        if (!CONFIG.SC_LOCAL_TOKEN || data.token !== CONFIG.SC_LOCAL_TOKEN) {
+          res.writeHead(401, headers); res.end(JSON.stringify({ error: 'Invalid token' })); return;
+        }
+        markStripchatExtensionSeen(data.loggedIn);
+        res.writeHead(200, headers); res.end(JSON.stringify({ success: true }));
+      } catch (err) {
+        res.writeHead(400, headers); res.end(JSON.stringify({ error: err.message }));
+      }
+    });
+    return;
+  }
+
   // OBS scene list — overlay POSTs its scene names; editor GETs them
   if (req.url === '/scenes' && req.method === 'POST') {
     let body = '';
@@ -741,6 +800,23 @@ async function startServer() {
       log('');
       process.exit(1);
     }
+
+    // Tips arrive via the browser extension (StripChat's own API is Cloudflare-blocked —
+    // see stripchat-extension/README.md), which POSTs to /api/stripchat-tip using this
+    // token. Generate one on first run and persist it so it survives restarts.
+    if (!CONFIG.SC_LOCAL_TOKEN) {
+      CONFIG.SC_LOCAL_TOKEN = crypto.randomBytes(24).toString('hex');
+      try {
+        const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+        raw.platforms.stripchat.localToken = CONFIG.SC_LOCAL_TOKEN;
+        fs.writeFileSync(configPath, JSON.stringify(raw, null, 2));
+      } catch (err) {
+        log('⚠️  Could not save StripChat token to config.json: ' + err.message);
+      }
+    }
+    log('🔑 StripChat extension token: ' + CONFIG.SC_LOCAL_TOKEN);
+    log('   Paste this into the browser extension\'s settings (see stripchat-extension/README.md)');
+    log('');
   }
 
   if (CONFIG.ENABLE_TWITCH && !CONFIG.TWITCH_CLI_TEST) {
@@ -1147,72 +1223,47 @@ function handleJoystickTip(event) {
 //  STRIPCHAT INTEGRATION
 // ══════════════════════════════════════════════════════════
 
-let stripchatPollTimeout = null;
-let stripchatModelId = null;
-let stripchatLastSeenId = null;
-
+// Tips arrive via the companion browser extension (stripchat-extension/), which watches the
+// model's own chat panel DOM and POSTs each tip to /api/stripchat-tip. StripChat's chat/cam
+// API endpoints are Cloudflare-blocked even for a real logged-in automated browser (confirmed
+// via manual fetch() testing), so there's no server-side connection to open or poll here —
+// this just logs readiness. See stripchat-extension/README.md for setup.
 function startStripchat() {
-  log('🔴 [STRIPCHAT] Starting tip polling for ' + CONFIG.SC_USERNAME + '...');
-  pollStripchat();
+  log('🔴 [STRIPCHAT] Waiting for tips from the browser extension for ' + CONFIG.SC_USERNAME + '...');
 }
 
-async function pollStripchat() {
-  if (!CONFIG.ENABLE_STRIPCHAT) return;
+// The extension pings this periodically (and on every tip) so the editor/console can show
+// whether it's actually connected, rather than that only being visible when a tip happens to land.
+let stripchatExtensionLastSeen = 0;
+let stripchatExtensionWasConnected = false;
+let stripchatExtensionLoggedIn = false;
+const STRIPCHAT_EXTENSION_TIMEOUT_MS = 90000; // extension pings every ~20-30s — 90s allows a few misses
 
-  try {
-    // Resolve model ID on first run (or if lost)
-    if (!stripchatModelId) {
-      const camData = await fetchStripchatCamData();
-      const userObj = camData.user && camData.user.user ? camData.user.user : camData.user;
-      stripchatModelId = userObj && userObj.id ? String(userObj.id) : null;
-
-      if (!stripchatModelId) {
-        log('⚠️  [STRIPCHAT] Could not get model ID — stream may be offline. Retrying in 30s');
-        stripchatPollTimeout = setTimeout(pollStripchat, 30000);
-        return;
-      }
-
-      log('✅ [STRIPCHAT] Connected — polling tips for model ' + stripchatModelId);
-    }
-
-    // Fetch recent chat messages
-    const messages = await fetchStripchatChat();
-
-    // On the very first successful poll, mark all existing messages as seen
-    // so we only process tips that arrive after the server starts
-    if (stripchatLastSeenId === null) {
-      const maxId = messages.reduce((max, m) => (m.id > max ? m.id : max), 0);
-      stripchatLastSeenId = maxId;
-      log('✅ [STRIPCHAT] Watching for new tips (skipped ' + messages.length + ' existing messages)');
-      stripchatPollTimeout = setTimeout(pollStripchat, 2000);
-      return;
-    }
-
-    // Only process messages newer than what we've already seen
-    let newMaxId = stripchatLastSeenId;
-    for (const msg of messages) {
-      if (msg.id > stripchatLastSeenId) {
-        if (msg.type === 'tip' || msg.type === 'privateTip') {
-          processStripchatTip(msg);
-        } else {
-          vlog('[STRIPCHAT] Ignored message type: ' + msg.type);
-        }
-        if (msg.id > newMaxId) newMaxId = msg.id;
-      }
-    }
-    stripchatLastSeenId = newMaxId;
-
-  } catch (err) {
-    vlog('⚠️  [STRIPCHAT] Poll error: ' + err.message);
-    // If we lost the model ID (e.g., stream went offline), reset so we re-resolve next poll
-    if (err.message.startsWith('HTTP')) stripchatModelId = null;
+function markStripchatExtensionSeen(loggedIn) {
+  stripchatExtensionLastSeen = Date.now();
+  if (!stripchatExtensionWasConnected) {
+    stripchatExtensionWasConnected = true;
+    log('🟢 [STRIPCHAT] Browser extension connected');
   }
-
-  // Schedule next poll
-  if (CONFIG.ENABLE_STRIPCHAT) {
-    stripchatPollTimeout = setTimeout(pollStripchat, 2000);
+  if (typeof loggedIn === 'boolean' && loggedIn !== stripchatExtensionLoggedIn) {
+    stripchatExtensionLoggedIn = loggedIn;
+    log(loggedIn
+      ? '🟢 [STRIPCHAT] Extension reports the StripChat page is logged in'
+      : '⚠️  [STRIPCHAT] Extension reports the StripChat page is NOT logged in — tips may be missed');
   }
 }
+
+function isStripchatExtensionConnected() {
+  return CONFIG.ENABLE_STRIPCHAT && (Date.now() - stripchatExtensionLastSeen) < STRIPCHAT_EXTENSION_TIMEOUT_MS;
+}
+
+setInterval(() => {
+  if (stripchatExtensionWasConnected && !isStripchatExtensionConnected()) {
+    stripchatExtensionWasConnected = false;
+    stripchatExtensionLoggedIn = false; // unknown once we've lost contact — don't report a stale value
+    log('🔴 [STRIPCHAT] Browser extension disconnected (no ping in ' + (STRIPCHAT_EXTENSION_TIMEOUT_MS / 1000) + 's)');
+  }
+}, 15000);
 
 function processStripchatTip(msg) {
   const username = (msg.userData && msg.userData.username) || '';
@@ -1252,75 +1303,6 @@ function processStripchatTip(msg) {
   sendEventsToClients();
   elog('✓ [STRIPCHAT] Tip added to queue. Queue size: ' + latestEvents.length);
 }
-
-function fetchStripchatChat() {
-  return new Promise((resolve, reject) => {
-    const options = {
-      hostname: 'stripchat.com',
-      path: '/api/front/v2/models/username/' + CONFIG.SC_USERNAME + '/chat',
-      method: 'GET',
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'application/json',
-        'Referer': 'https://stripchat.com/' + CONFIG.SC_USERNAME,
-        'Cookie': 'age_verified=1; platform=desktop',
-        'X-Requested-With': 'XMLHttpRequest'
-      }
-    };
-
-    https.get(options, (res) => {
-      if (res.statusCode !== 200) {
-        res.resume();
-        reject(new Error('HTTP ' + res.statusCode));
-        return;
-      }
-
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => {
-        try {
-          const parsed = JSON.parse(data);
-          resolve(parsed.messages || []);
-        } catch (e) {
-          reject(new Error('Invalid JSON from chat API'));
-        }
-      });
-    }).on('error', reject);
-  });
-}
-
-function fetchStripchatCamData() {
-  return new Promise((resolve, reject) => {
-    const options = {
-      hostname: 'stripchat.com',
-      path: '/api/front/v2/models/username/' + CONFIG.SC_USERNAME + '/cam',
-      method: 'GET',
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'application/json',
-        'Referer': 'https://stripchat.com/' + CONFIG.SC_USERNAME,
-        'Cookie': 'age_verified=1; platform=desktop',
-        'X-Requested-With': 'XMLHttpRequest'
-      }
-    };
-
-    https.get(options, (res) => {
-      if (res.statusCode !== 200) {
-        res.resume();
-        reject(new Error('HTTP ' + res.statusCode));
-        return;
-      }
-
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => {
-        try { resolve(JSON.parse(data)); }
-        catch (e) { reject(new Error('Invalid JSON from cam API')); }
-      });
-    }).on('error', reject);
-  });
-}
-
 
 // ══════════════════════════════════════════════════════════════════
 //  TWITCH INTEGRATION (EventSub WebSocket — channel.cheer / Bits)
@@ -1638,10 +1620,6 @@ process.on('SIGINT', () => {
 
   if (joystickReconnectTimeout) {
     clearTimeout(joystickReconnectTimeout);
-  }
-
-  if (stripchatPollTimeout) {
-    clearTimeout(stripchatPollTimeout);
   }
 
   if (twitchWs) {

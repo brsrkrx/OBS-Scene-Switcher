@@ -23,7 +23,7 @@ Transform your cam shows with dynamic, tip-activated scene transitions! Set diff
 - 🎨 **Beautiful Overlays** - Customizable tip notifications with animations
 - ⏳ **Scene Switch Progress Bar** - A shrinking countdown bar appears at the bottom of the tip popup during the scene switch delay
 - 🎯 **Multiple Platform Support** - Works with Chaturbate, Joystick.tv and Stripchat simultaneously
-- ⚡ **Real-time Response** - Sub-second latency for instant scene changes (except for Stripchat due to missing API)
+- ⚡ **Real-time Response** - Sub-second latency for instant scene changes
 - 🎨 **Theme Editor** - Visual customization - no coding required
 - 🔄 **Auto-Install** - WebSocket library installs automatically
 - 📱 **Easy Setup** - Visual configuration editor
@@ -61,6 +61,7 @@ Viewer Tips → Platform API → Scene Switcher → OBS → Scene Change!
 - [Node.js](https://nodejs.org/) (v14 or higher) - Click Get Node.js, then download the installer for your OS
 - [OBS Studio](https://obsproject.com/) (latest version)
 - Active streamer account on [Chaturbate](https://chaturbate.com/in/?tour=OT2s&campaign=NO4MR&track=default) and/or [Joystick.tv](https://joystick.tv/t/u/brsrkr?t=20bf6237) and/or [Stripchat](https://stripchat.com/brsrkr/follow-me) <- Affiliate links
+- If using Stripchat: a Chromium-based browser (Chrome, Edge, Brave, Vivaldi) to install the companion browser extension in — see [`stripchat-extension/README.md`](stripchat-extension/README.md)
 
 ### **Installation**
 
@@ -74,7 +75,8 @@ Viewer Tips → Platform API → Scene Switcher → OBS → Scene Change!
    - Select platform(s) - (Chaturbate and/or Joystick.tv and/or Stripchat)
    - Follow the guide(s)
    - Click "Download config.json"
-   - Place `config.json` you just downloaded in the project folder. NEVER SHARE your config.json file. If others get that info, you need to delete the API URL for Chaturbate and delete the bot in Joystick.tv and make new ones.  
+   - Place `config.json` you just downloaded in the project folder. NEVER SHARE your config.json file. If others get that info, you need to delete the API URL for Chaturbate and delete the bot in Joystick.tv and make new ones.
+   - **If using Stripchat:** also install the companion browser extension — see [`stripchat-extension/README.md`](stripchat-extension/README.md) for setup steps (it watches your chat for tips while you're logged in and streaming normally; without it, no Stripchat tips will come through).
 
 2. **Run the server:**
    
@@ -225,6 +227,12 @@ Viewer Tips → Platform API → Scene Switcher → OBS → Scene Change!
 - ✅ Verify bot is installed on your channel
 - ✅ Check Client ID and Secret are correct
 - ✅ Ensure ReceiveStreamEvents permission is enabled
+
+**Stripchat:**
+- ✅ Companion browser extension installed and enabled — see [`stripchat-extension/README.md`](stripchat-extension/README.md)
+- ✅ Extension token in the extension's popup matches the one printed by the server on startup
+- ✅ Your Stripchat room page is open and you're logged in (the extension's toolbar icon and the editor's Server Setup tab both show live connection/login status)
+- ✅ If prompted by the browser for "access to other services on this device" when the Stripchat tab loads, click **Allow** — the extension can't reach the local server otherwise
 
 ### **OBS not switching:**
 

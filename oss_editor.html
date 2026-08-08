@@ -1345,11 +1345,14 @@ input[type="range"]::-moz-range-thumb {
     <!-- StripChat Configuration -->
     <div id="stripchat-config-section" style="display: none;">
       <div class="section-title section-title-collapsible" onclick="toggleSection('server-stripchat')">StripChat Configuration <span class="section-toggle" id="server-stripchat-toggle">▼</span></div>
+      <div id="stripchat-extension-warning" class="info-box warning-box" style="display: none;">
+        ⚠️ StripChat is enabled but the browser extension isn't connected — tips won't be received until it connects. See <code>stripchat-extension/README.md</code> for setup.
+      </div>
       <div class="section-content" id="server-stripchat-content">
       <div class="config-section">
         <h3 style="margin-bottom: 15px;">Setup</h3>
         <p style="margin-bottom: 15px; line-height: 1.6;">
-          StripChat requires no API key or token. Just enter your streamer username.
+          StripChat requires a companion browser extension in addition to your streamer username — see below.
         </p>
 
         <div class="form-group">
@@ -1358,29 +1361,31 @@ input[type="range"]::-moz-range-thumb {
           <div class="help-text">Enter your username exactly as it appears in your StripChat profile URL (stripchat.com/<strong>username</strong>)</div>
         </div>
 
+        <div class="form-group">
+          <label>Extension Status</label>
+          <div style="display: flex; align-items: center; gap: 8px; font-size: 13px;">
+            <span id="stripchat-extension-dot" style="width: 10px; height: 10px; border-radius: 50%; background: #888; display: inline-block; flex-shrink: 0;"></span>
+            <span id="stripchat-extension-text">Checking…</span>
+          </div>
+        </div>
+
         <div style="background: rgba(76,175,80,0.1); padding: 15px; border-radius: 8px; margin-top: 20px; margin-bottom: 15px; border-left: 3px solid #4CAF50;">
           <strong style="display: block; margin-bottom: 10px; color: #4CAF50;">✨ How it works</strong>
           <p style="margin: 0; line-height: 1.6;">
-            StripChat has no public API for streamers. Instead, the server polls your stream's internal chat endpoint every 2 seconds and filters for tip events. Your username is used to look up your model ID and chat feed — no account login or API credentials are needed.
+            StripChat has no public API for streamers, and its bot protection blocks automated browsers outright. Instead, this uses a small companion browser extension (in the <code>stripchat-extension</code> folder) that watches your chat panel while you're logged in and streaming normally, and forwards tips straight to this server — no login credentials or API keys pass through this app.
           </p>
           <ul style="margin: 10px 0 0 0; padding-left: 20px; line-height: 1.8;">
             <li>Tips (including tip menu items and tip notes) ✅</li>
             <li>Tipper username and amount ✅</li>
-            <li>User enter / leave events ❌ <em style="color: var(--text-dim);">(not available via the chat API)</em></li>
+            <li>User enter / leave events ❌ <em style="color: var(--text-dim);">(not shown in the chat panel)</em></li>
           </ul>
         </div>
 
         <div style="background: rgba(255,152,0,0.1); padding: 15px; border-radius: 8px; border-left: 3px solid #FF9800;">
           <strong style="display: block; margin-bottom: 10px; color: #FF9800;">⚠️ Unofficial integration — may break without warning</strong>
           <p style="margin: 0 0 10px 0; line-height: 1.6;">
-            Since StripChat does not provide a public API, and this integration works by reverse-engineering their internal chat endpoint, which is undocumented and unsupported, it can stop working at any time if StripChat:
+            Since StripChat does not provide a public API, and this integration works by reading the chat panel's internal markup, which is undocumented and unsupported, it can stop working at any time if StripChat changes the structure or CSS classes of tip messages in chat.
           </p>
-          <ul style="margin: 0; padding-left: 20px; line-height: 1.8; color: var(--text-dim);">
-            <li>Changes the URL structure of the chat endpoint</li>
-            <li>Adds authentication requirements</li>
-            <li>Changes the format of tip messages</li>
-            <li>Rate-limits or blocks automated polling</li>
-          </ul>
           <p style="margin: 10px 0 0 0; line-height: 1.6;">
             If tips stop appearing, check for an updated version of this tool, or notify the author. There are links in bottom of the About page.
           </p>
@@ -3848,16 +3853,38 @@ async function checkConnectionStatus() {
   const applyBtn = document.querySelector('.btn-primary[onclick="applyLive()"]');
   if (!badge || !label) return;
 
+  const scDot = document.getElementById('stripchat-extension-dot');
+  const scText = document.getElementById('stripchat-extension-text');
+  const scWarning = document.getElementById('stripchat-extension-warning');
+
   try {
     const res = await fetch('http://localhost:3000/status', { signal: AbortSignal.timeout(2000) });
     if (!res.ok) throw new Error('bad status');
     const data = await res.json();
 
+    // Three StripChat states: extension not reporting in at all, reporting in but the page
+    // isn't logged in (tips/geoblock issues likely), or fully fine.
+    const scNotConnected = data.stripchatEnabled && !data.stripchatExtensionConnected;
+    const scNotLoggedIn = data.stripchatEnabled && data.stripchatExtensionConnected && !data.stripchatExtensionLoggedIn;
+    const scProblem = scNotConnected || scNotLoggedIn;
+
     if (data.overlayClients > 0) {
-      badge.className = 'connection-badge ok';
-      label.textContent = 'All Connected';
       importBtn?.classList.add('obs-connected');
       applyBtn?.classList.remove('obs-disconnected');
+
+      if (scProblem) {
+        badge.className = 'connection-badge warn';
+        label.textContent = scNotConnected
+          ? 'Connected — StripChat Extension Not Detected'
+          : 'Connected — StripChat Not Logged In';
+        badge.title = scNotConnected
+          ? 'The StripChat browser extension isn\'t reporting in. Open your StripChat room with the extension installed and configured.'
+          : 'The StripChat extension is connected, but the page isn\'t logged in — log into your StripChat account in that browser.';
+      } else {
+        badge.className = 'connection-badge ok';
+        label.textContent = 'All Connected';
+        badge.title = '';
+      }
     } else {
       badge.className = 'connection-badge warn';
       label.textContent = 'Server Running — No Overlay';
@@ -3865,11 +3892,39 @@ async function checkConnectionStatus() {
       importBtn?.classList.remove('obs-connected');
       applyBtn?.classList.add('obs-disconnected');
     }
+
+    if (scDot && scText) {
+      if (!data.stripchatEnabled) {
+        scDot.style.background = '#888';
+        scText.textContent = 'StripChat disabled';
+      } else if (scNotConnected) {
+        scDot.style.background = '#f44336';
+        scText.textContent = 'Not connected — open your StripChat room with the extension installed';
+      } else if (scNotLoggedIn) {
+        scDot.style.background = '#ffd166';
+        scText.textContent = 'Connected, but not logged in — log into your StripChat account in that browser';
+      } else {
+        scDot.style.background = '#4CAF50';
+        scText.textContent = 'Connected';
+      }
+    }
+    if (scWarning) {
+      scWarning.style.display = scProblem ? 'block' : 'none';
+      scWarning.textContent = scNotConnected
+        ? '⚠️ StripChat is enabled but the browser extension isn\'t connected — tips won\'t be received until it connects. See stripchat-extension/README.md for setup.'
+        : '⚠️ StripChat extension is connected, but the page isn\'t logged in — log into your StripChat account in that browser, tips will be missed otherwise.';
+    }
   } catch {
     badge.className = 'connection-badge err';
     label.textContent = 'Server Offline';
     importBtn?.classList.remove('obs-connected');
     applyBtn?.classList.add('obs-disconnected');
+
+    if (scDot && scText) {
+      scDot.style.background = '#888';
+      scText.textContent = 'Server offline';
+    }
+    if (scWarning) scWarning.style.display = 'none';
   }
 }
 
