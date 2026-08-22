@@ -3,7 +3,8 @@
   "name": "OBS Scene Switcher - StripChat Tip Reader",
   "version": "1.0.0",
   "description": "Watches your StripChat room chat for tips and forwards them to your local OBS Scene Switcher server.",
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["*://*.stripchat.com/*"],
   "background": {
     "service_worker": "background.js"
   },

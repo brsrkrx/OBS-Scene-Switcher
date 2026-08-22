@@ -405,6 +405,7 @@ const server = http.createServer((req, res) => {
       server: 'oss_server.js',
       overlayClients: clients.length,
       stripchatEnabled: CONFIG.ENABLE_STRIPCHAT,
+      stripchatUsername: CONFIG.SC_USERNAME,
       stripchatExtensionConnected: isStripchatExtensionConnected(),
       stripchatExtensionLoggedIn: isStripchatExtensionConnected() && stripchatExtensionLoggedIn
     }));
@@ -560,8 +561,13 @@ const server = http.createServer((req, res) => {
         if (!CONFIG.SC_LOCAL_TOKEN || data.token !== CONFIG.SC_LOCAL_TOKEN) {
           res.writeHead(401, headers); res.end(JSON.stringify({ error: 'Invalid token' })); return;
         }
-        markStripchatExtensionSeen(data.loggedIn);
-        res.writeHead(200, headers); res.end(JSON.stringify({ success: true }));
+        // checkOnly is set by the extension popup, which pings just to validate its saved
+        // token — it isn't proof a StripChat tab is actually open and watching for tips, so
+        // it must not count as "seen" the way a real content-script ping does.
+        if (!data.checkOnly) markStripchatExtensionSeen(data.loggedIn);
+        // Returned so the extension doesn't need its own copy of the username — it already
+        // lives in config.json, no reason to duplicate it into the extension's settings.
+        res.writeHead(200, headers); res.end(JSON.stringify({ success: true, username: CONFIG.SC_USERNAME }));
       } catch (err) {
         res.writeHead(400, headers); res.end(JSON.stringify({ error: err.message }));
       }

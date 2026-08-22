@@ -1,7 +1,7 @@
 function setConnStatus(state, text) {
   const dot = document.getElementById('conn-dot');
   const label = document.getElementById('conn-text');
-  const colors = { ok: '#4CAF50', bad: '#f44336', neutral: '#888' };
+  const colors = { ok: '#4CAF50', warn: '#ffd166', bad: '#f44336', neutral: '#888' };
   dot.style.background = colors[state] || colors.neutral;
   label.textContent = text;
 }
@@ -16,23 +16,45 @@ async function checkConnection() {
     return;
   }
 
-  const url = (serverUrl || 'http://localhost:3000').replace(/\/$/, '') + '/api/stripchat-ping';
+  const base = (serverUrl || 'http://localhost:3000').replace(/\/$/, '');
+
+  // checkOnly: true — this just validates the saved token, it must not count toward the
+  // server's "is a real StripChat tab connected" tracking (see oss_server.js).
   try {
-    const res = await fetch(url, {
+    const pingRes = await fetch(base + '/api/stripchat-ping', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, checkOnly: true }),
       signal: AbortSignal.timeout(3000)
     });
-    if (res.status === 401) {
+    if (pingRes.status === 401) {
       setConnStatus('bad', 'Server reachable, but token is wrong');
-    } else if (res.ok) {
-      setConnStatus('ok', 'Connected');
-    } else {
+      return;
+    }
+    if (!pingRes.ok) {
       setConnStatus('bad', 'Server error (is StripChat enabled in config.json?)');
+      return;
     }
   } catch (err) {
     setConnStatus('bad', 'Can’t reach server — is oss_server.js running?');
+    return;
+  }
+
+  // Token's good and the server's reachable — now find out whether a real StripChat tab is
+  // actually connected and on the broadcast page, so a yellow/red state here explains *why*.
+  // The username itself comes from the server (config.json), not anything typed in here.
+  try {
+    const statusRes = await fetch(base + '/status', { signal: AbortSignal.timeout(3000) });
+    const data = await statusRes.json();
+    if (!data.stripchatExtensionConnected) {
+      setConnStatus('bad', 'Not connected — open your StripChat broadcast page in this browser');
+    } else if (!data.stripchatExtensionLoggedIn) {
+      setConnStatus('warn', 'Connected, but on the wrong page — open stripchat.com/' + (data.stripchatUsername || '<your username>'));
+    } else {
+      setConnStatus('ok', 'Connected');
+    }
+  } catch (err) {
+    setConnStatus('bad', 'Token is valid, but couldn\'t read connection status');
   }
 }
 
@@ -42,6 +64,22 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('token').value = result.token || '';
   });
   checkConnection();
+});
+
+document.getElementById('recheck').addEventListener('click', async () => {
+  const button = document.getElementById('recheck');
+  button.disabled = true;
+  setConnStatus('neutral', 'Re-checking…');
+
+  // Ask every open StripChat tab's content script to ping the server right now, instead of
+  // waiting up to ~20s for its own timer — then re-read /status once those pings land.
+  const tabs = await chrome.tabs.query({ url: '*://*.stripchat.com/*' });
+  await Promise.all(tabs.map((tab) =>
+    chrome.tabs.sendMessage(tab.id, { type: 'oss-stripchat-recheck' }).catch(() => {})
+  ));
+
+  await checkConnection();
+  button.disabled = false;
 });
 
 document.getElementById('save').addEventListener('click', () => {
