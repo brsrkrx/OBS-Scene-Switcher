@@ -848,8 +848,14 @@ function handleTip(tipData) {
   totalTips += tokens;
   log('💰 OVERLAY: Processing tip from ' + username + ': ' + tokens + ' tokens (ID: ' + tipId + ')');
   
+  // Set before matching, so it also applies to the tip that reaches the goal
+  if (tipData.goalScene) goalReturnScene = tipData.goalScene;
+  
   // Determine scene entry (null if no match)
-  const sceneEntry = getSceneForTip(tokens);
+  const match = getSceneForTip(tokens);
+  // After the goal, a no-return switch to the Default Scene would leave the goal scene for good
+  const skipped = !!(match && goalReturnScene && match.returnDelay === 0 && match.scene === CONFIG.DEFAULT_SCENE);
+  const sceneEntry = skipped ? null : match;
   
   // Log which scene will be triggered (if any)
   if (sceneEntry) {
@@ -857,8 +863,8 @@ function handleTip(tipData) {
   }
   
   // Check if we should show overlay
-  const shouldShowOverlay = sceneEntry 
-    ? (sceneEntry.showOverlay !== false) 
+  const shouldShowOverlay = match 
+    ? (match.showOverlay !== false) 
     : CONFIG.SHOW_OTHER_TIPS_OVERLAY;
   
   // Show overlay if enabled
@@ -869,6 +875,8 @@ function handleTip(tipData) {
   // Queue scene switch if tip matches configured amount
   if (sceneEntry) {
     queueSceneSwitch(sceneEntry);
+  } else if (skipped) {
+    log('🏁 OVERLAY: Main goal reached - staying on goal scene, not switching to "' + match.scene + '"');
   } else {
     log('ℹ️ OVERLAY: Tip amount ' + tokens + ' not configured - showing overlay only, no scene switch');
   }
@@ -876,7 +884,6 @@ function handleTip(tipData) {
   // Queued after the tip's own scene, so the goal scene is where we end up
   if (tipData.goalScene) {
     log('🏁 OVERLAY: Main goal reached → "' + tipData.goalScene + '"');
-    goalReturnScene = tipData.goalScene;
     queueSceneSwitch({ scene: tipData.goalScene, returnDelay: 0 });
   }
 }
