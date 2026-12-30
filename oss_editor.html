@@ -827,6 +827,13 @@ input[type="range"]::-moz-range-thumb {
         <label>Progress Bar Thickness (px)</label>
         <input type="number" id="progress-bar-height" value="8" min="1" max="10" oninput="updatePreview()">
       </div>
+      <div class="form-group">
+        <label>Enable Blink when switching scenes</label>
+        <select id="scene-flash" onchange="updatePreview()">
+          <option value="true">Enabled</option>
+          <option value="false">Disabled</option>
+        </select>
+      </div>
     </div>
     </div>
 
@@ -1542,8 +1549,8 @@ input[type="range"]::-moz-range-thumb {
     
     <h3 style="margin-top: 30px; margin-bottom: 15px;">Quick Start</h3>
     <ol style="line-height: 1.8; padding-left: 20px;">
-      <li>Add oss_overlay.html to OBS as Browser Source. You can drag and drop it, just make sure it is at the top or at least over your video sources</li>
-      <li>Open properties of oss_overlay.html and enable "Advanced access to OBS" in page permissions</li>
+      <li>Add a Browser Source in OBS, and set URL to http://127.0.0.1:3000/overlay.html. Make sure to uncheck "Local file" and make sure it is at the top or at least over your video sources. Also set the width and height to 1920x1080 for best results.</li>
+      <li>In the properties of the browser source, enable "Advanced access to OBS" in page permissions. This is necessary for the switching of scenes to function correctly.</li>
       <li>Go to "Server Setup" tab and configure your streaming platforms</li>
       <li>Download configuration file and place it in the same folder where this file is</li>
       <li>Start the server. Easiest way is to double click START_SERVER_WINDOWS.bat on Windows, and START_SERVER_MAC.command on Mac</li>
@@ -2140,6 +2147,7 @@ function applyFullThemeToForm(theme) {
   if (theme.progressBarHeight !== undefined) {
     document.getElementById('progress-bar-height').value = theme.progressBarHeight;
   }
+  document.getElementById('scene-flash').value = (theme.sceneFlash ?? true).toString();
 
   updateGradient();
   updatePreview();
@@ -2364,7 +2372,7 @@ const THEME_ALLOWED_KEYS = new Set([
   'radius', 'borderWidth', 'boxWidth', 'opacity', 'topBarHeight', 'bgOpacity',
   'fontSizeLabel', 'fontSizeUsername', 'fontSizeTokens', 'fontSizeMessage',
   'displayFont', 'bodyFont', 'position', 'positionOffset',
-  'animationType', 'slideDuration', 'shimmer', 'progressBarEnabled', 'progressBarHeight'
+  'animationType', 'slideDuration', 'shimmer', 'progressBarEnabled', 'progressBarHeight', 'sceneFlash'
 ]);
 
 function sanitizeTheme(raw) {
@@ -2392,7 +2400,7 @@ function handleFileImport(event) {
       const raw = JSON.parse(e.target.result);
       const theme = sanitizeTheme(raw);
       if (!theme) { showNotification('Invalid theme file', true); return; }
-      applyThemeToForm(theme);
+      applyFullThemeToForm(theme);
 
       // Save to the themes list
       const name = theme.name || file.name.replace(/\.json$/i, '') || 'Imported Theme';
@@ -2409,15 +2417,6 @@ function handleFileImport(event) {
   };
   reader.readAsText(file);
   event.target.value = '';
-}
-
-function applyThemeToForm(theme) {
-  if (theme.accent) document.getElementById('accent').value = theme.accent;
-  if (theme.gold) document.getElementById('gold').value = theme.gold;
-  if (theme.teal) document.getElementById('teal').value = theme.teal;
-  // ... apply all other fields
-  updateGradient();
-  updatePreview();
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -3101,6 +3100,7 @@ function getCurrentTheme() {
     topBarHeight: parseInt(document.getElementById('top-bar-height').value),
     progressBarEnabled: document.getElementById('progress-bar-enabled').value === 'true',
     progressBarHeight: parseInt(document.getElementById('progress-bar-height').value),
+    sceneFlash: document.getElementById('scene-flash').value === 'true',
   };
 }
 
@@ -3887,7 +3887,7 @@ async function checkConnectionStatus() {
       }
     } else {
       badge.className = 'connection-badge warn';
-      label.textContent = 'Server Running — No Overlay';
+      label.textContent = 'Server Running — No Overlay connected (is OBS running?)';
       badge.title = 'Overlay not connected. In OBS: right-click the browser source → Refresh cache of current page';
       importBtn?.classList.remove('obs-connected');
       applyBtn?.classList.add('obs-disconnected');
@@ -3916,7 +3916,7 @@ async function checkConnectionStatus() {
     }
   } catch {
     badge.className = 'connection-badge err';
-    label.textContent = 'Server Offline';
+    label.textContent = 'Server Offline. Run Start-Server in terminal';
     importBtn?.classList.remove('obs-connected');
     applyBtn?.classList.add('obs-disconnected');
 

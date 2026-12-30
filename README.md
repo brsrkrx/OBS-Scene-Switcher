@@ -100,8 +100,8 @@ Viewer Tips → Platform API → Scene Switcher → OBS → Scene Change!
 
 3. **Add to OBS:**
    - Add Browser Source
-   - Select `oss_overlay.html` as local file
-   - Or drag it to the sources list
+   - Leave "Local file" unchecked and set URL to `http://127.0.0.1:3000/overlay.html` (the server must be running)
+   - Do not add `oss_overlay.html` as a local file — on OBS 33+ it can't reach the server that way
    - Set dimensions: 1920x1080
    - Set Page permissions to "Advanced access to OBS..." <- Very important!
 

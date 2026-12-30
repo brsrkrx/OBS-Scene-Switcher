@@ -632,6 +632,17 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Serve the overlay over http so OBS 33+ (Local Network Access) lets it reach this server.
+  // Only this one file is served — never the folder (config.json and cookies live there).
+  if (req.url.split('?')[0] === '/overlay.html' && req.method === 'GET') {
+    fs.readFile(path.join(__dirname, 'oss_overlay.html'), (err, data) => {
+      if (err) { res.writeHead(500, headers); res.end('Overlay file not found'); return; }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(data);
+    });
+    return;
+  }
+
   res.writeHead(404, headers);
   res.end('Not Found');
 });
@@ -854,7 +865,7 @@ async function startServer() {
     log('📝 Debug log: oss_server_debug.log');
     log('');
     log('Now add this to OBS:');
-    log('   1. Browser Source → Local File → oss_overlay.html');
+    log('   1. Browser Source → uncheck "Local file" → URL: http://127.0.0.1:' + CONFIG.PORT + '/overlay.html');
     log('   2. Set width=1920, height=1080');
     log('   3. Page Permissions = "Advanced access to OBS"');
     log('');

@@ -401,6 +401,7 @@ const alertBox = document.getElementById('alert-box');
 
 let alertTimer = null, sceneReturnTimer = null, totalTips = 0;
 let returnProgressInterval = null;
+let sceneFlashEnabled = true;
 let switchProgressInterval = null;
 
 if (!obsAvailable) {
@@ -462,6 +463,8 @@ function applyTheme(theme) {
   if (theme.progressBarHeight !== undefined) {
     root.style.setProperty('--progress-bar-height', theme.progressBarHeight + 'px');
   }
+
+  sceneFlashEnabled = theme.sceneFlash ?? true;
   
   // Apply shimmer to progress bar if shimmer is enabled
   const barContainer = document.getElementById('scene-return-bar');
@@ -616,8 +619,10 @@ function switchScene(sceneName) {
   }
   
   try {
-    const flash = document.getElementById('scene-flash');
-    flash.classList.remove('flash'); void flash.offsetWidth; flash.classList.add('flash');
+    if (sceneFlashEnabled) {
+      const flash = document.getElementById('scene-flash');
+      flash.classList.remove('flash'); void flash.offsetWidth; flash.classList.add('flash');
+    }
     window.obsstudio.setCurrentScene(sceneName);
     log('✅ Successfully switched to scene: "' + sceneName + '"');
   } catch (err) {
@@ -953,7 +958,8 @@ function scheduleReturn(sceneEntry) {
   sceneReturnTimer = setTimeout(() => { switchScene(CONFIG.DEFAULT_SCENE); }, returnDelay * 1000);
 }
 
-const LOCAL_SERVER = 'http://localhost:3000';
+// Served by oss_server.js → same origin (required on OBS 33+). Old Local File setups → fall back to the server address.
+const LOCAL_SERVER = location.protocol === 'file:' ? 'http://127.0.0.1:3000' : '';
 let eventSource = null;
 
 let configSource = null;
