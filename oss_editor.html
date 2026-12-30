@@ -1082,6 +1082,52 @@ input[type="range"]::-moz-range-thumb {
     </div>
     </div>
 
+    <div class="section-title section-title-collapsible" onclick="toggleSection('main-goal')">
+      Main Goal
+      <span class="section-toggle" id="main-goal-toggle">▼</span>
+    </div>
+    <div class="section-content" id="main-goal-content">
+    <div class="grid-2">
+      <div class="form-group">
+        <label>Goal Amount (tokens)</label>
+        <input type="number" id="goal-tokens" value="0" min="0">
+        <div class="help-text">Total each site needs to reach on its own (0 = goal off)</div>
+      </div>
+      <div class="form-group">
+        <label>Goal Scene</label>
+        <div id="goal-scene-container"><input type="text" id="goal-scene" placeholder="Scene Name (match OBS exactly!)"></div>
+        <div class="help-text">Scene to switch to and stay on when the goal is reached</div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Sites counting toward the goal</label>
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <label id="goal-site-row-chaturbate" style="display: none; align-items: center; gap: 10px; cursor: pointer;">
+          <input type="checkbox" id="goal-site-chaturbate" style="width: auto; margin: 0;">
+          <span style="min-width: 100px;">Chaturbate</span>
+          <span id="goal-total-chaturbate" style="font-size: 12px; color: var(--text-dim);"></span>
+        </label>
+        <label id="goal-site-row-joystick" style="display: none; align-items: center; gap: 10px; cursor: pointer;">
+          <input type="checkbox" id="goal-site-joystick" style="width: auto; margin: 0;">
+          <span style="min-width: 100px;">Joystick.tv</span>
+          <span id="goal-total-joystick" style="font-size: 12px; color: var(--text-dim);"></span>
+        </label>
+        <label id="goal-site-row-stripchat" style="display: none; align-items: center; gap: 10px; cursor: pointer;">
+          <input type="checkbox" id="goal-site-stripchat" style="width: auto; margin: 0;">
+          <span style="min-width: 100px;">StripChat</span>
+          <span id="goal-total-stripchat" style="font-size: 12px; color: var(--text-dim);"></span>
+        </label>
+        <label id="goal-site-row-twitch" style="display: none; align-items: center; gap: 10px; cursor: pointer;">
+          <input type="checkbox" id="goal-site-twitch" style="width: auto; margin: 0;">
+          <span style="min-width: 100px;">Twitch</span>
+          <span id="goal-total-twitch" style="font-size: 12px; color: var(--text-dim);"></span>
+        </label>
+      </div>
+      <div class="help-text">Only sites enabled on the Server Setup tab are listed. Click "Apply Changes to OBS" after making changes.</div>
+    </div>
+    <button type="button" class="btn" onclick="resetGoal()" title="Set every site's collected total back to 0">↺ Reset Goal Totals</button>
+    </div>
+
     <div class="section-title">Scene Switching by Tip Amount</div>
     <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
       <button type="button" id="import-scenes-btn" class="btn" onclick="importScenesFromOBS()" title="Fetch the current scene list from OBS so you can pick scenes from a dropdown instead of typing them">⬇ Import Scene names from OBS</button>
@@ -1616,6 +1662,16 @@ input[type="range"]::-moz-range-thumb {
         <label>Message</label>
         <textarea id="test-tip-message" rows="3">This is a test tip!</textarea>
       </div>
+      <div class="form-group">
+        <label>Count toward Main Goal as</label>
+        <select id="test-tip-site">
+          <option value="">Don't count</option>
+          <option value="chaturbate">Chaturbate</option>
+          <option value="joystick">Joystick.tv</option>
+          <option value="stripchat">StripChat</option>
+          <option value="twitch">Twitch</option>
+        </select>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn" onclick="closeTestTipEditor()" title="Close without sending">Cancel</button>
@@ -1877,6 +1933,13 @@ function applyConfigToDOM(config) {
   if (config.TICKER_SEPARATOR !== undefined) {
     document.getElementById('ticker-separator').value = config.TICKER_SEPARATOR;
   }
+  if (config.MAIN_GOAL) {
+    document.getElementById('goal-tokens').value = config.MAIN_GOAL.tokens;
+    setSceneField('goal-scene', config.MAIN_GOAL.scene);
+    Object.keys(platformsEnabled).forEach(site => {
+      document.getElementById('goal-site-' + site).checked = config.MAIN_GOAL.sites?.[site] === true;
+    });
+  }
 }
 
 function loadSavedConfiguration() {
@@ -1929,6 +1992,7 @@ function setupConfigChangeDetection() {
     'menu-display-scale',
     'menu-display-animation',
     'menu-display-bg-opacity',
+    'main-goal-content',
   ];
   
   configInputs.forEach(id => {
@@ -3243,6 +3307,11 @@ function getConfig() {
     TICKER_SPEED: parseInt(document.getElementById('ticker-speed').value) || 30,
     TICKER_SCALE: parseFloat(document.getElementById('ticker-scale').value) || 1,
     TICKER_SEPARATOR: document.getElementById('ticker-separator').value || '⎹',
+    MAIN_GOAL: {
+      tokens: parseInt(document.getElementById('goal-tokens').value) || 0,
+      scene: document.getElementById('goal-scene').value,
+      sites: Object.fromEntries(Object.keys(platformsEnabled).map(site => [site, document.getElementById('goal-site-' + site).checked])),
+    },
   };
 }
 
@@ -3294,7 +3363,7 @@ function toggleSection(id) {
 
 function initSectionStates() {
   [
-    'general-settings', 'scene-switch-menu',
+    'general-settings', 'scene-switch-menu', 'main-goal',
     'theme-background', 'theme-colors', 'theme-layout',
     'theme-position', 'theme-animation', 'theme-typography',
     'theme-menu-display', 'theme-ticker',
@@ -3328,6 +3397,8 @@ function togglePlatform(platform) {
     dot.style.opacity = '0';
     configSection.style.display = 'none';
   }
+  
+  document.getElementById('goal-site-row-' + platform).style.display = platformsEnabled[platform] ? 'flex' : 'none';
   
   // Save to localStorage
   localStorage.setItem('platformsEnabled', JSON.stringify(platformsEnabled));
@@ -3700,6 +3771,7 @@ function openTestTipEditor() {
   document.getElementById('test-tip-username').value = testTipData.username;
   document.getElementById('test-tip-amount').value = testTipData.tokens;
   document.getElementById('test-tip-message').value = testTipData.message;
+  document.getElementById('test-tip-site').value = testTipData.site || '';
   document.getElementById('test-tip-modal').classList.add('show');
   document.getElementById('test-tip-modal').onkeydown = (e) => { if (e.key === 'Enter') saveTestTipAndSend(); };
   const amountInput = document.getElementById('test-tip-amount');
@@ -3728,6 +3800,7 @@ function saveTestTipAndSend() {
   testTipData.username = document.getElementById('test-tip-username').value || 'TestUser123';
   testTipData.tokens = parseInt(document.getElementById('test-tip-amount').value) || 50;
   testTipData.message = document.getElementById('test-tip-message').value || '';
+  testTipData.site = document.getElementById('test-tip-site').value;
   closeTestTipEditor();
   testAlert();
 }
@@ -3809,6 +3882,46 @@ function updateDefaultSceneInput() {
   container.appendChild(select);
 }
 
+// Set a scene field's value; once it is a dropdown, add the name if OBS didn't list it
+function setSceneField(id, name) {
+  const field = document.getElementById(id);
+  if (field.tagName === 'SELECT' && ![...field.options].some(o => o.value === name)) {
+    field.add(new Option(name, name), 0);
+  }
+  field.value = name;
+}
+
+function updateGoalSceneInput() {
+  const current = document.getElementById('goal-scene').value;
+  const select = document.createElement('select');
+  select.id = 'goal-scene';
+  select.add(new Option('— Select scene —', ''));
+  obsScenes.forEach(name => select.add(new Option(name, name)));
+  document.getElementById('goal-scene-container').replaceChildren(select);
+  setSceneField('goal-scene', current);
+}
+
+function updateGoalTotals(progress = {}) {
+  const target = parseInt(document.getElementById('goal-tokens').value) || 0;
+  Object.keys(platformsEnabled).forEach(site => {
+    const { total = 0, reached = false } = progress[site] || {};
+    document.getElementById('goal-total-' + site).textContent =
+      total + ' / ' + target + ' tokens' + (reached ? ' — ✓ reached' : '');
+  });
+}
+
+async function resetGoal() {
+  if (!window.confirm('Reset the collected goal totals for all sites?')) return;
+  try {
+    const res = await fetch('http://localhost:3000/goal-reset', { method: 'POST' });
+    if (!res.ok) throw new Error();
+    updateGoalTotals();
+    showNotification('✓ Goal totals reset');
+  } catch {
+    showNotification('Error: Make sure oss_server.js is running!', true);
+  }
+}
+
 async function importScenesFromOBS() {
   let serverData;
   try {
@@ -3837,6 +3950,7 @@ async function importScenesFromOBS() {
       obsScenes = data.scenes;
       renderSceneTips();
       updateDefaultSceneInput();
+      updateGoalSceneInput();
       showNotification('✓ Imported ' + data.scenes.length + ' scenes from OBS');
     } else {
       showNotification('No scenes received — make sure Advanced Access to OBS is enabled in the browser source properties', true);
@@ -3861,6 +3975,7 @@ async function checkConnectionStatus() {
     const res = await fetch('http://localhost:3000/status', { signal: AbortSignal.timeout(2000) });
     if (!res.ok) throw new Error('bad status');
     const data = await res.json();
+    updateGoalTotals(data.goalProgress);
 
     // Three StripChat states: extension not reporting in at all, reporting in but the page
     // isn't logged in (tips/geoblock issues likely), or fully fine.

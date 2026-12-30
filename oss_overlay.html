@@ -402,6 +402,7 @@ const alertBox = document.getElementById('alert-box');
 let alertTimer = null, sceneReturnTimer = null, totalTips = 0;
 let returnProgressInterval = null;
 let sceneFlashEnabled = true;
+let goalReturnScene = null; // set once the main goal is reached; replaces the Default Scene on return
 let switchProgressInterval = null;
 
 if (!obsAvailable) {
@@ -871,6 +872,13 @@ function handleTip(tipData) {
   } else {
     log('ℹ️ OVERLAY: Tip amount ' + tokens + ' not configured - showing overlay only, no scene switch');
   }
+
+  // Queued after the tip's own scene, so the goal scene is where we end up
+  if (tipData.goalScene) {
+    log('🏁 OVERLAY: Main goal reached → "' + tipData.goalScene + '"');
+    goalReturnScene = tipData.goalScene;
+    queueSceneSwitch({ scene: tipData.goalScene, returnDelay: 0 });
+  }
 }
 
 function queueSceneSwitch(sceneEntry) {
@@ -937,13 +945,13 @@ async function scheduleReturnAsync(sceneEntry) {
       resolve();
       return;
     }
-    if (!CONFIG.DEFAULT_SCENE) {
+    if (!(goalReturnScene || CONFIG.DEFAULT_SCENE)) {
       resolve();
       return;
     }
     startReturnProgress(returnDelay);
     sceneReturnTimer = setTimeout(() => {
-      switchScene(CONFIG.DEFAULT_SCENE);
+      switchScene(goalReturnScene || CONFIG.DEFAULT_SCENE);
       resolve();
     }, returnDelay * 1000);
   });
@@ -977,6 +985,7 @@ function connectToServer() {
       log('📨 OVERLAY: Received message from server: ' + JSON.stringify(data));
 
       if (data.type === 'scenes-requested') { refreshOBSScenes(); return; }
+      if (data.type === 'goal-state') { goalReturnScene = data.scene; return; }
 
       if (data.events && data.events.length > 0) {
         log('📨 OVERLAY: Processing ' + data.events.length + ' events');
@@ -988,7 +997,8 @@ function connectToServer() {
               from_user: evt.username,
               message: evt.message || '',
               is_anon: evt.isAnon || false,
-              timestamp: evt.timestamp
+              timestamp: evt.timestamp,
+              goalScene: evt.goalScene
             });
           }
         }

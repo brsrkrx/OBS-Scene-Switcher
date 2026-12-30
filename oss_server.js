@@ -115,16 +115,6 @@ try {
   
   log('✅ Configuration loaded successfully');
 
-  // Load persisted overlay config/theme from previous run
-  try {
-    if (fs.existsSync(lastConfigPath)) {
-      const combined = JSON.parse(fs.readFileSync(lastConfigPath, 'utf8'));
-      if (combined.config) lastConfig = JSON.stringify(combined.config);
-      if (combined.theme)  lastTheme  = JSON.stringify(combined.theme);
-      if (lastConfig || lastTheme) log('✅ Loaded persisted overlay config/theme from last_applied_config.json');
-    }
-  } catch (_) {}
-
 } catch (err) {
   console.error('\n❌ ERROR: Failed to load config.json\n');
   console.error('Error details: ' + err.message);
@@ -365,6 +355,70 @@ let lastTheme = null;   // replayed to overlay on reconnect
 const lastConfigPath = path.join(__dirname, 'last_applied_config.json'); // stores { config, theme }
 let obsScenes = [];     // OBS scene list reported by overlay
 
+// Load persisted overlay config/theme from previous run
+try {
+  if (fs.existsSync(lastConfigPath)) {
+    const combined = JSON.parse(fs.readFileSync(lastConfigPath, 'utf8'));
+    if (combined.config) lastConfig = JSON.stringify(combined.config);
+    if (combined.theme)  lastTheme  = JSON.stringify(combined.theme);
+    if (lastConfig || lastTheme) log('✅ Loaded persisted overlay config/theme from last_applied_config.json');
+  }
+} catch (_) {}
+
+// ── Main Goal ───────────────────────────────────────────────
+// One target amount and scene; every checked site counts toward it separately.
+// Totals are kept in goal_progress.json until reset from the editor.
+
+const SITES = ['chaturbate', 'joystick', 'stripchat', 'twitch'];
+const goalProgressPath = path.join(__dirname, 'goal_progress.json');
+let goalProgress = {}; // { site: { total, reached } }
+
+try {
+  if (fs.existsSync(goalProgressPath)) goalProgress = JSON.parse(fs.readFileSync(goalProgressPath, 'utf8'));
+} catch (err) {
+  log('⚠️  Could not read goal_progress.json: ' + err.message);
+}
+
+function saveGoalProgress() {
+  try { fs.writeFileSync(goalProgressPath, JSON.stringify(goalProgress)); }
+  catch (err) { log('⚠️  Could not save goal_progress.json: ' + err.message); }
+}
+
+function getGoalSettings() {
+  try {
+    const goal = JSON.parse(lastConfig).MAIN_GOAL;
+    return goal && goal.tokens > 0 && goal.scene ? goal : null;
+  } catch (_) { return null; }
+}
+
+// The goal scene once any checked site has reached the goal, otherwise null
+function getActiveGoalScene() {
+  const goal = getGoalSettings();
+  if (!goal) return null;
+  return SITES.some(site => goal.sites?.[site] && goalProgress[site]?.reached) ? goal.scene : null;
+}
+
+function goalStateMessage() {
+  return 'data: ' + JSON.stringify({ type: 'goal-state', scene: getActiveGoalScene() }) + '\n\n';
+}
+
+// Queue a tip for the overlay, counting it toward the site's goal total
+function queueTip(site, event) {
+  const goal = getGoalSettings();
+  if (goal && goal.sites?.[site]) {
+    const progress = goalProgress[site] || (goalProgress[site] = { total: 0, reached: false });
+    progress.total += event.tokens;
+    log(`🎯 [${site.toUpperCase()}] Main goal: ${progress.total}/${goal.tokens}`);
+    if (!progress.reached && progress.total >= goal.tokens) {
+      progress.reached = true;
+      event.goalScene = goal.scene;
+      log(`🏁 [${site.toUpperCase()}] Main goal reached → "${goal.scene}"`);
+    }
+    saveGoalProgress();
+  }
+  latestEvents.push(event);
+}
+
 // CORS headers stay open (*) so OBS browser source EventSource connections work.
 // CSRF protection is enforced via server-side origin checks on POST endpoints.
 const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
@@ -387,6 +441,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { ...headers, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' });
     clients.push(res);
     log('📱 Overlay connected (Total clients: ' + clients.length + ')');
+    res.write(goalStateMessage());
     // Flush any tips that arrived while no overlay was connected
     if (latestEvents.length > 0) {
       vlog(`📤 SERVER: Flushing ${latestEvents.length} pending event(s) to newly connected overlay`);
@@ -407,8 +462,21 @@ const server = http.createServer((req, res) => {
       stripchatEnabled: CONFIG.ENABLE_STRIPCHAT,
       stripchatUsername: CONFIG.SC_USERNAME,
       stripchatExtensionConnected: isStripchatExtensionConnected(),
-      stripchatExtensionLoggedIn: isStripchatExtensionConnected() && stripchatExtensionLoggedIn
+      stripchatExtensionLoggedIn: isStripchatExtensionConnected() && stripchatExtensionLoggedIn,
+      goalProgress
     }));
+    return;
+  }
+
+  // Reset main goal totals
+  if (req.url === '/goal-reset' && req.method === 'POST') {
+    if (!isAllowedOrigin(req)) { res.writeHead(403, headers); res.end(JSON.stringify({ error: 'Forbidden' })); return; }
+    goalProgress = {};
+    saveGoalProgress();
+    latestEvents.forEach(event => delete event.goalScene);
+    clients.forEach(c => c.write(goalStateMessage()));
+    log('🎯 Main goal totals reset');
+    res.writeHead(200, headers); res.end('OK');
     return;
   }
 
@@ -482,6 +550,7 @@ const server = http.createServer((req, res) => {
         fs.writeFileSync(lastConfigPath, JSON.stringify(combined));
       } catch (_) {}
       configClients.forEach(c => c.write('data: ' + body + '\n\n'));
+      clients.forEach(c => c.write(goalStateMessage()));
       res.writeHead(200, headers); res.end('OK');
     });
     return;
@@ -506,7 +575,7 @@ const server = http.createServer((req, res) => {
           timestamp: Date.now()
         };
         
-        latestEvents.push(testEvent);
+        queueTip(data.site, testEvent);
         sendEventsToClients();
         
         res.writeHead(200, headers);
@@ -1022,7 +1091,7 @@ function processChaturbateEvent(event) {
     log(`💰 [CHATURBATE] VALID TIP: ${username} tipped ${tokens} tokens`);
 
     const safe = sanitizeTipData(username, tokens, tip.message || obj.message || '');
-    latestEvents.push({
+    queueTip('chaturbate', {
       type: 'tip',
       username: safe.username,
       tokens: safe.tokens,
@@ -1221,7 +1290,7 @@ function handleJoystickTip(event) {
     log(`💰 [JOYSTICK] VALID TIP: ${username} tipped ${tokens} tokens` + (tipMenuItem ? ` for ${tipMenuItem}` : ''));
 
     const safe = sanitizeTipData(username, tokens, tipMenuItem || '');
-    latestEvents.push({
+    queueTip('joystick', {
       type: 'tip',
       username: safe.username,
       tokens: safe.tokens,
@@ -1309,7 +1378,7 @@ function processStripchatTip(msg) {
   log('💰 [STRIPCHAT] VALID TIP: ' + displayName + ' tipped ' + tokens + ' tokens');
 
   const safe = sanitizeTipData(displayName, tokens, tipNote);
-  latestEvents.push({
+  queueTip('stripchat', {
     type: 'tip',
     username: safe.username,
     tokens: safe.tokens,
@@ -1587,7 +1656,7 @@ function processTwitchCheer(event, messageId) {
   log('💰 [TWITCH] VALID CHEER: ' + username + ' cheered ' + bits + ' bits');
 
   const safe = sanitizeTipData(username, bits, message);
-  latestEvents.push({
+  queueTip('twitch', {
     type: 'tip',
     username: safe.username,
     tokens: safe.tokens,
