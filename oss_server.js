@@ -10,7 +10,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execSync } = require('child_process');
+const { execSync, exec } = require('child_process');
 const readline = require('readline');
 
 const CURRENT_VERSION = '1.1.4-beta.2';
@@ -468,15 +468,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Reset main goal totals
+  // Reset one site's main goal total
   if (req.url === '/goal-reset' && req.method === 'POST') {
     if (!isAllowedOrigin(req)) { res.writeHead(403, headers); res.end(JSON.stringify({ error: 'Forbidden' })); return; }
-    goalProgress = {};
-    saveGoalProgress();
-    latestEvents.forEach(event => delete event.goalScene);
-    clients.forEach(c => c.write(goalStateMessage()));
-    log('🎯 Main goal totals reset');
-    res.writeHead(200, headers); res.end('OK');
+    let body = '';
+    req.on('data', chunk => body += chunk);
+    req.on('end', () => {
+      let site;
+      try { site = JSON.parse(body).site; } catch (_) {}
+      if (!SITES.includes(site)) { res.writeHead(400, headers); res.end(JSON.stringify({ error: 'Unknown site' })); return; }
+      delete goalProgress[site];
+      saveGoalProgress();
+      if (!getActiveGoalScene()) latestEvents.forEach(event => delete event.goalScene);
+      clients.forEach(c => c.write(goalStateMessage()));
+      log(`🎯 [${site.toUpperCase()}] Main goal total reset`);
+      res.writeHead(200, { ...headers, 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(goalProgress));
+    });
     return;
   }
 
@@ -814,6 +822,15 @@ async function showLogLevelMenu() {
   });
 }
 
+// ── Open the Editor ─────────────────────────────────────────
+// Opened as a file (not served over http) so the browser keeps the settings saved for it
+function openEditor() {
+  const opener = process.platform === 'win32' ? 'start ""' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+  exec(`${opener} "${path.join(__dirname, 'oss_editor.html')}"`, err => {
+    if (err) log('⚠️  Could not open the editor: ' + err.message);
+  });
+}
+
 // ── Start Server ───────────────────────────────────────────
 async function startServer() {
   const updateInfo = await checkForUpdates();
@@ -939,7 +956,8 @@ async function startServer() {
     log('   3. Page Permissions = "Advanced access to OBS"');
     log('');
     log('To customize themes and settings:');
-    log('   Open oss_editor.html in your browser');
+    log('   The editor opens in your browser (oss_editor.html)');
+    openEditor();
     log('');
     log('Press Ctrl+C to stop the server.');
     log('');

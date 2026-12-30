@@ -1102,30 +1102,41 @@ input[type="range"]::-moz-range-thumb {
     <div class="form-group">
       <label>Sites counting toward the goal</label>
       <div style="display: flex; flex-direction: column; gap: 8px;">
-        <label id="goal-site-row-chaturbate" style="display: none; align-items: center; gap: 10px; cursor: pointer;">
-          <input type="checkbox" id="goal-site-chaturbate" style="width: auto; margin: 0;">
-          <span style="min-width: 100px;">Chaturbate</span>
-          <span id="goal-total-chaturbate" style="font-size: 12px; color: var(--text-dim);"></span>
-        </label>
-        <label id="goal-site-row-joystick" style="display: none; align-items: center; gap: 10px; cursor: pointer;">
-          <input type="checkbox" id="goal-site-joystick" style="width: auto; margin: 0;">
-          <span style="min-width: 100px;">Joystick.tv</span>
-          <span id="goal-total-joystick" style="font-size: 12px; color: var(--text-dim);"></span>
-        </label>
-        <label id="goal-site-row-stripchat" style="display: none; align-items: center; gap: 10px; cursor: pointer;">
-          <input type="checkbox" id="goal-site-stripchat" style="width: auto; margin: 0;">
-          <span style="min-width: 100px;">StripChat</span>
-          <span id="goal-total-stripchat" style="font-size: 12px; color: var(--text-dim);"></span>
-        </label>
-        <label id="goal-site-row-twitch" style="display: none; align-items: center; gap: 10px; cursor: pointer;">
-          <input type="checkbox" id="goal-site-twitch" style="width: auto; margin: 0;">
-          <span style="min-width: 100px;">Twitch</span>
-          <span id="goal-total-twitch" style="font-size: 12px; color: var(--text-dim);"></span>
-        </label>
+        <div id="goal-site-row-chaturbate" style="display: none; align-items: center; gap: 10px;">
+          <label style="display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer;">
+            <input type="checkbox" id="goal-site-chaturbate" style="width: auto; margin: 0;">
+            <span style="min-width: 100px;">Chaturbate</span>
+          </label>
+          <span id="goal-total-chaturbate" style="flex: 1; font-size: 12px; color: var(--text-dim);"></span>
+          <button type="button" class="btn btn-small" onclick="resetGoal('chaturbate', 'Chaturbate')" title="Set Chaturbate's collected total back to 0">↺ Reset</button>
+        </div>
+        <div id="goal-site-row-joystick" style="display: none; align-items: center; gap: 10px;">
+          <label style="display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer;">
+            <input type="checkbox" id="goal-site-joystick" style="width: auto; margin: 0;">
+            <span style="min-width: 100px;">Joystick.tv</span>
+          </label>
+          <span id="goal-total-joystick" style="flex: 1; font-size: 12px; color: var(--text-dim);"></span>
+          <button type="button" class="btn btn-small" onclick="resetGoal('joystick', 'Joystick.tv')" title="Set Joystick.tv's collected total back to 0">↺ Reset</button>
+        </div>
+        <div id="goal-site-row-stripchat" style="display: none; align-items: center; gap: 10px;">
+          <label style="display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer;">
+            <input type="checkbox" id="goal-site-stripchat" style="width: auto; margin: 0;">
+            <span style="min-width: 100px;">StripChat</span>
+          </label>
+          <span id="goal-total-stripchat" style="flex: 1; font-size: 12px; color: var(--text-dim);"></span>
+          <button type="button" class="btn btn-small" onclick="resetGoal('stripchat', 'StripChat')" title="Set StripChat's collected total back to 0">↺ Reset</button>
+        </div>
+        <div id="goal-site-row-twitch" style="display: none; align-items: center; gap: 10px;">
+          <label style="display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer;">
+            <input type="checkbox" id="goal-site-twitch" style="width: auto; margin: 0;">
+            <span style="min-width: 100px;">Twitch</span>
+          </label>
+          <span id="goal-total-twitch" style="flex: 1; font-size: 12px; color: var(--text-dim);"></span>
+          <button type="button" class="btn btn-small" onclick="resetGoal('twitch', 'Twitch')" title="Set Twitch's collected total back to 0">↺ Reset</button>
+        </div>
       </div>
       <div class="help-text">Only sites enabled on the Server Setup tab are listed. Click "Apply Changes to OBS" after making changes.</div>
     </div>
-    <button type="button" class="btn" onclick="resetGoal()" title="Set every site's collected total back to 0">↺ Reset Goal Totals</button>
     </div>
 
     <div class="section-title">Scene Switching by Tip Amount</div>
@@ -3910,13 +3921,17 @@ function updateGoalTotals(progress = {}) {
   });
 }
 
-async function resetGoal() {
-  if (!window.confirm('Reset the collected goal totals for all sites?')) return;
+async function resetGoal(site, siteName) {
+  if (!window.confirm(`Reset the collected goal total for ${siteName}?`)) return;
   try {
-    const res = await fetch('http://localhost:3000/goal-reset', { method: 'POST' });
+    const res = await fetch('http://localhost:3000/goal-reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ site })
+    });
     if (!res.ok) throw new Error();
-    updateGoalTotals();
-    showNotification('✓ Goal totals reset');
+    updateGoalTotals(await res.json());
+    showNotification(`✓ ${siteName} goal total reset`);
   } catch {
     showNotification('Error: Make sure oss_server.js is running!', true);
   }
