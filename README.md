@@ -61,7 +61,7 @@ Viewer Tips → Platform API → Scene Switcher → OBS → Scene Change!
 ### **Prerequisites**
 
 - [Node.js](https://nodejs.org/) (v14 or higher) - Click Get Node.js, then download the installer for your OS
-- [OBS Studio](https://obsproject.com/) (latest version)
+- [OBS Studio](https://obsproject.com/) 27.2.4 or newer
 - Active streamer account on [Chaturbate](https://chaturbate.com/in/?tour=OT2s&campaign=NO4MR&track=default) and/or [Joystick.tv](https://joystick.tv/t/u/brsrkr?t=20bf6237) and/or [Stripchat](https://stripchat.com/brsrkr/follow-me) <- Affiliate links
 - If using Stripchat: a Chromium-based browser (Chrome, Edge, Brave, Vivaldi) to install the companion browser extension in — see [`stripchat-extension/README.md`](stripchat-extension/README.md)
 
