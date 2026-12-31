@@ -1437,6 +1437,7 @@ input[type="range"]::-moz-range-thumb {
           <strong style="display: block; margin-bottom: 10px; color: #4CAF50;">✨ How it works</strong>
           <p style="margin: 0; line-height: 1.6;">
             StripChat has no public API for streamers, and its bot protection blocks automated browsers outright. Instead, this uses a small companion browser extension (in the <code>stripchat-extension</code> folder) that watches your chat panel while you're logged in and streaming normally, and forwards tips straight to this server — no login credentials or API keys pass through this app.
+            <br><br>To use this extension, you have to activate dev mode in your browser and load the extension manually. See <code>stripchat-extension/README.md</code> for detailed instructions.
           </p>
           <ul style="margin: 10px 0 0 0; padding-left: 20px; line-height: 1.8;">
             <li>Tips (including tip menu items and tip notes) ✅</li>
@@ -1712,6 +1713,34 @@ input[type="range"]::-moz-range-thumb {
 <input type="file" id="file-input" accept=".json" style="display: none;" onchange="handleFileImport(event)">
 
 <script>
+// ═══════════════════════════════════════════════════════════
+//  MOVE TO THE SERVED EDITOR
+// ═══════════════════════════════════════════════════════════
+
+// Browsers store settings per address, so when this page is opened as a file and the server
+// is running, it moves to the served copy and takes its settings along.
+// Must run before anything reads localStorage.
+if (location.protocol === 'file:') {
+  fetch('http://localhost:3000/status', { signal: AbortSignal.timeout(2000) })
+    .then(res => res.json())
+    .then(status => {
+      if (!status.servesEditor) return;
+      const { previewBgImage, ...settings } = localStorage; // the image is too big for a URL
+      location.replace('http://localhost:3000/editor.html#import=' + encodeURIComponent(JSON.stringify(settings)));
+    })
+    .catch(() => {});
+} else if (location.hash.startsWith('#import=')) {
+  // Never overwrites settings the served editor already has
+  const hasSettings = ['apiConfigured', 'savedConfig', 'profiles', 'customThemes'].some(key => localStorage.getItem(key));
+  if (!hasSettings && confirm('Copy your saved settings and profiles from the old editor page?')) {
+    try {
+      const settings = JSON.parse(decodeURIComponent(location.hash.slice('#import='.length)));
+      Object.entries(settings).forEach(([key, value]) => localStorage.setItem(key, value));
+    } catch (err) { console.log('Could not copy settings:', err); }
+  }
+  history.replaceState(null, '', location.pathname);
+}
+
 // ═══════════════════════════════════════════════════════════
 //  THEME PRESETS
 // ═══════════════════════════════════════════════════════════
@@ -4046,7 +4075,7 @@ async function checkConnectionStatus() {
     }
   } catch {
     badge.className = 'connection-badge err';
-    label.textContent = 'Server Offline. Run Start-Server in terminal';
+    label.textContent = 'Server Offline. Run the "START_SERVER"-file for your OS';
     importBtn?.classList.remove('obs-connected');
     applyBtn?.classList.add('obs-disconnected');
 

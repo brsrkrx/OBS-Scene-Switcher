@@ -106,7 +106,7 @@ Viewer Tips → Platform API → Scene Switcher → OBS → Scene Change!
    - Set Page permissions to "Advanced access to OBS..." <- Very important!
 
 4. **Configure scenes:**
-   - Open `oss_editor.html`
+   - Use the editor that opens when the server starts (`http://localhost:3000/editor.html`)
    - Go to "Configuration" tab
    - Set up tip amounts and corresponding scenes
    - Click "Apply Changes to OBS"
@@ -191,7 +191,7 @@ Viewer Tips → Platform API → Scene Switcher → OBS → Scene Change!
 
 ### **Visual Theme Editor:**
 
-1. Open `oss_editor.html` in browser
+1. With the server running, open `http://localhost:3000/editor.html`
 2. Go to "Theme" tab
 3. Customize colors, fonts, animations
 4. See live preview
@@ -281,6 +281,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-**Made with ❤️ for the cam creator community**
+**Made with ❤️ for the streamer community**
 
 *Happy streaming! 🎥✨*

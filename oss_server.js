@@ -458,6 +458,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { ...headers, 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       server: 'oss_server.js',
+      servesEditor: true,
       overlayClients: clients.length,
       stripchatEnabled: CONFIG.ENABLE_STRIPCHAT,
       stripchatUsername: CONFIG.SC_USERNAME,
@@ -709,12 +710,14 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Serve the overlay over http so OBS 33+ (Local Network Access) lets it reach this server.
-  // Only this one file is served — never the folder (config.json and cookies live there).
-  if (req.url.split('?')[0] === '/overlay.html' && req.method === 'GET') {
-    fs.readFile(path.join(__dirname, 'oss_overlay.html'), (err, data) => {
-      if (err) { res.writeHead(500, headers); res.end('Overlay file not found'); return; }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+  // Serve the overlay over http so OBS 33+ (Local Network Access) lets it reach this server,
+  // and the editor so it opens from a normal web address.
+  // Only these two files are served — never the folder (config.json and cookies live there).
+  const page = { '/overlay.html': 'oss_overlay.html', '/editor.html': 'oss_editor.html' }[req.url.split('?')[0]];
+  if (page && req.method === 'GET') {
+    fs.readFile(path.join(__dirname, page), (err, data) => {
+      if (err) { res.writeHead(500, headers); res.end(page + ' not found'); return; }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Frame-Options': 'DENY' });
       res.end(data);
     });
     return;
@@ -823,10 +826,9 @@ async function showLogLevelMenu() {
 }
 
 // ── Open the Editor ─────────────────────────────────────────
-// Opened as a file (not served over http) so the browser keeps the settings saved for it
 function openEditor() {
   const opener = process.platform === 'win32' ? 'start ""' : process.platform === 'darwin' ? 'open' : 'xdg-open';
-  exec(`${opener} "${path.join(__dirname, 'oss_editor.html')}"`, err => {
+  exec(`${opener} "http://localhost:${CONFIG.PORT}/editor.html"`, err => {
     if (err) log('⚠️  Could not open the editor: ' + err.message);
   });
 }
@@ -956,7 +958,7 @@ async function startServer() {
     log('   3. Page Permissions = "Advanced access to OBS"');
     log('');
     log('To customize themes and settings:');
-    log('   The editor opens in your browser (oss_editor.html)');
+    log('   The editor opens in your browser: http://localhost:' + CONFIG.PORT + '/editor.html');
     openEditor();
     log('');
     log('Press Ctrl+C to stop the server.');
