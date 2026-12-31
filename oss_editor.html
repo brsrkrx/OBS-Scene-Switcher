@@ -1741,6 +1741,9 @@ if (location.protocol === 'file:') {
   history.replaceState(null, '', location.pathname);
 }
 
+// Tells a restarted server that the editor is already open, so it doesn't open another one
+const editorPing = location.protocol === 'file:' ? null : new EventSource('/editor-ping');
+
 // ═══════════════════════════════════════════════════════════
 //  THEME PRESETS
 // ═══════════════════════════════════════════════════════════

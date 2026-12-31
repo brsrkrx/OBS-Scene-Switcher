@@ -453,6 +453,15 @@ const server = http.createServer((req, res) => {
     return;
   }
   
+  // An open editor page checks in here every 2s. The response ends at once so tabs don't hold
+  // a connection, and the browser's EventSource reconnects by itself, also in background tabs.
+  if (req.url === '/editor-ping') {
+    editorSeen = true;
+    res.writeHead(200, { ...headers, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+    res.end('retry: 2000\n\n');
+    return;
+  }
+
   // Connection status endpoint (polled by editor)
   if (req.url === '/status' && req.method === 'GET') {
     res.writeHead(200, { ...headers, 'Content-Type': 'application/json' });
@@ -826,6 +835,8 @@ async function showLogLevelMenu() {
 }
 
 // ── Open the Editor ─────────────────────────────────────────
+let editorSeen = false; // set when an already open editor page checks in
+
 function openEditor() {
   const opener = process.platform === 'win32' ? 'start ""' : process.platform === 'darwin' ? 'open' : 'xdg-open';
   exec(`${opener} "http://localhost:${CONFIG.PORT}/editor.html"`, err => {
@@ -958,8 +969,12 @@ async function startServer() {
     log('   3. Page Permissions = "Advanced access to OBS"');
     log('');
     log('To customize themes and settings:');
-    log('   The editor opens in your browser: http://localhost:' + CONFIG.PORT + '/editor.html');
-    openEditor();
+    log('   Editor: http://localhost:' + CONFIG.PORT + '/editor.html');
+    // Give an already open editor time to check in before opening another
+    setTimeout(() => {
+      if (editorSeen) log('🖥️  Editor is already open — not opening another');
+      else openEditor();
+    }, 5000);
     log('');
     log('Press Ctrl+C to stop the server.');
     log('');

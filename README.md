@@ -126,7 +126,7 @@ Follow this if you used to open `oss_editor.html` as a file, or added `oss_overl
 | Editor | Open the `oss_editor.html` file | `http://localhost:3000/editor.html` (opens when the server starts) |
 | OBS overlay | Browser Source with "Local file" | Browser Source with URL `http://127.0.0.1:3000/overlay.html` |
 
-OBS 33 and newer need this change: an overlay added as a local file can no longer connect to the server.
+**OBS 33 and newer need this change: an overlay added as a local file can no longer connect to the server.**
 
 Your settings and profiles can be copied over, so you don't have to type them in again.
 
@@ -151,7 +151,7 @@ If the server offered to update when it started and you pressed `Y`, this step i
 ### Step 2: Start the new server
 
 1. **Windows:** double-click `START_SERVER_WINDOWS.bat`. **Mac:** double-click `START_SERVER_MAC.command`.
-2. After the log level countdown, the editor opens in your browser at `http://localhost:3000/editor.html`.
+2. A few seconds after the log level countdown, the editor opens in your browser at `http://localhost:3000/editor.html`. If an editor page is already open, the server doesn't open another.
 
 The server opens your default browser. If you used a different one for the editor before, that's fine: do step 3 in the old one, and open the new address from a bookmark there later.
 
