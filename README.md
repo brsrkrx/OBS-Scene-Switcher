@@ -147,7 +147,7 @@ Your settings and profiles can be copied over, so you don't have to type them in
 
 Keep your `config.json` (your login details) and `last_applied_config.json` (the settings you last applied).
 
-If the server offered to update when it started and you pressed `Y`, this step is already done, except for the Stripchat folder: the update from an older version does not download it.
+If the server offered to update when it started and you pressed `Y`, this step is already done. The update from an older version leaves out the Stripchat folder, but if Stripchat is enabled, the new server downloads it when it starts. You still need to set the extension up in your browser.
 
 ### Step 2: Start the new server
 

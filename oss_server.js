@@ -224,28 +224,48 @@ function downloadFile(url, destPath) {
 }
 
 // ── Download and Apply Update ────────────────────────────────
+const EXTENSION_FILES = [
+  'stripchat-extension/README.md',
+  'stripchat-extension/background.js',
+  'stripchat-extension/content.js',
+  'stripchat-extension/manifest.json',
+  'stripchat-extension/options.html',
+  'stripchat-extension/options.js'
+];
+
+async function downloadFiles(files, version) {
+  for (const file of files) {
+    const url = `https://raw.githubusercontent.com/${GITHUB_REPO}/v${version}/${file}`;
+    const dest = path.join(__dirname, file);
+    log(`   Downloading ${file}...`);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    await downloadFile(url, dest);
+  }
+}
+
 async function downloadAndUpdate(latestVersion) {
-  const files = [
+  await downloadFiles([
     'oss_server.js',
     'oss_overlay.html',
     'oss_editor.html',
     'START_SERVER_WINDOWS.bat',
     'START_SERVER_MAC.command',
     'README.md',
-    'stripchat-extension/README.md',
-    'stripchat-extension/background.js',
-    'stripchat-extension/content.js',
-    'stripchat-extension/manifest.json',
-    'stripchat-extension/options.html',
-    'stripchat-extension/options.js'
-  ];
+    ...EXTENSION_FILES
+  ], latestVersion);
+}
 
-  for (const file of files) {
-    const url = `https://raw.githubusercontent.com/${GITHUB_REPO}/v${latestVersion}/${file}`;
-    const dest = path.join(__dirname, file);
-    log(`   Downloading ${file}...`);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    await downloadFile(url, dest);
+// Updaters in older versions didn't download the extension, so fetch whatever is missing
+async function downloadMissingExtensionFiles() {
+  const missing = EXTENSION_FILES.filter(file => !fs.existsSync(path.join(__dirname, file)));
+  if (missing.length === 0) return;
+  log('📥 [STRIPCHAT] Browser extension files are missing — downloading...');
+  try {
+    await downloadFiles(missing, CURRENT_VERSION);
+    log('✅ [STRIPCHAT] Extension downloaded. To set it up, see stripchat-extension/README.md');
+  } catch (err) {
+    log('⚠️  [STRIPCHAT] Could not download the extension: ' + err.message);
+    log(`   Get the stripchat-extension folder from https://github.com/${GITHUB_REPO}/releases`);
   }
 }
 
@@ -923,6 +943,8 @@ async function startServer() {
       log('');
       process.exit(1);
     }
+
+    downloadMissingExtensionFiles(); // not awaited: a slow download must not delay the server
 
     // Tips arrive via the browser extension (StripChat's own API is Cloudflare-blocked —
     // see stripchat-extension/README.md), which POSTs to /api/stripchat-tip using this
