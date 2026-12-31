@@ -27,6 +27,7 @@ jobs:
           cp "docs/config.example.json" \
              "docs/CONFIG_GUIDE.md" \
              "docs/CHANGELOG.md" "$FOLDER/"
+          cp -r stripchat-extension "$FOLDER/"
           zip -r "$ZIP_NAME" "$FOLDER"
           echo "ZIP_NAME=$ZIP_NAME" >> $GITHUB_ENV
 
@@ -35,3 +36,4 @@ jobs:
         with:
           files: ${{ env.ZIP_NAME }}
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

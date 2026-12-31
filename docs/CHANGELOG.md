@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4-beta.3] - 2026-12-31
+
+### ⚠️ Read before updating
+- **The editor and overlay are now served by the server.** OBS 33 and newer need the overlay added by URL instead of as a local file. Follow [Upgrading from an Older Version](https://github.com/brsrkrx/OBS-Scene-Switcher#-upgrading-from-an-older-version) to keep your settings and profiles
+- **Stripchat now needs the companion browser extension.** The automatic update does not download it — get the `stripchat-extension` folder from the release zip
+
+### Added
+- 🎯 **Main Goal** - Set a token goal and a goal scene. Each site you tick counts toward it separately, switches to the goal scene when it gets there, and has its own Reset button. Totals are kept between restarts, and the settings are saved in profiles
+- 🧩 **Stripchat browser extension** - Reads tips from your own chat while you broadcast, with connection status in the browser, the editor and the server console
+- 🖥️ **The editor opens by itself** when the server starts, unless it is already open
+- ✨ **Blink setting** - The blink on scene switches can now be turned off
+
+### Changed
+- The editor is at `http://localhost:3000/editor.html` and the overlay at `http://127.0.0.1:3000/overlay.html`
+- The lowest supported OBS version is 27.2.4
+- More detailed tip logging at log level 2
+
+### Fixed
+- Overlay could not connect to the server on OBS 33 and newer
+- Chaturbate polling address was malformed, which could cause missed events
+- Tips that arrived while the overlay was disconnected are now delivered when it reconnects
+- Applied settings were not reloaded after a server restart
+- Importing a theme did not apply all of its settings
+
+### Known issues
+- A Chaturbate tip sent about a second after the viewer enters can be missed
+- The new setup has not yet been tested on Windows
+
+---
+
 ## [1.1.4-beta.2] - 2026-06-19
 
 ### Added

@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const { execSync, exec } = require('child_process');
 const readline = require('readline');
 
-const CURRENT_VERSION = '1.1.4-beta.2';
+const CURRENT_VERSION = '1.1.4-beta.3';
 const GITHUB_REPO = 'brsrkrx/OBS-Scene-Switcher';
 
 // ── Logging Setup ───────────────────────────────────────────

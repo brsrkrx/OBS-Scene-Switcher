@@ -143,6 +143,7 @@ Your settings and profiles can be copied over, so you don't have to type them in
    - `oss_server.js`
    - `oss_editor.html`
    - `oss_overlay.html`
+3. If you use Stripchat, also copy the `stripchat-extension` folder and set it up — see [`stripchat-extension/README.md`](stripchat-extension/README.md).
 
 Keep your `config.json` (your login details) and `last_applied_config.json` (the settings you last applied).
 
