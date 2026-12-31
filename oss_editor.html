@@ -629,6 +629,11 @@ input[type="range"]::-moz-range-thumb {
 </head>
 <body>
 
+<div id="upgrade-notice" style="display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 500; align-items: center; justify-content: center; gap: 16px; padding: 14px 24px; background: #3a2c05; border-top: 2px solid #ffaa00; color: #fff; font-size: 14px; line-height: 1.5;">
+  <span><strong>Upgrading from an older version?</strong> Before filling in anything here, open the <code>oss_editor.html</code> file from your program folder in this browser (or reload its tab, if it is still open) to copy your settings and profiles.</span>
+  <button type="button" class="btn btn-small" onclick="this.parentElement.style.display = 'none'">Dismiss</button>
+</div>
+
 <div class="header">
   <h1>  🎥 OBS Scene Switcher Editor</h1>
   <div class="header-actions">
@@ -1720,6 +1725,8 @@ input[type="range"]::-moz-range-thumb {
 // Browsers store settings per address, so when this page is opened as a file and the server
 // is running, it moves to the served copy and takes its settings along.
 // Must run before anything reads localStorage.
+const hasSavedSettings = () => ['apiConfigured', 'savedConfig', 'profiles', 'customThemes'].some(key => localStorage.getItem(key));
+
 if (location.protocol === 'file:') {
   fetch('http://localhost:3000/status', { signal: AbortSignal.timeout(2000) })
     .then(res => res.json())
@@ -1731,14 +1738,20 @@ if (location.protocol === 'file:') {
     .catch(() => {});
 } else if (location.hash.startsWith('#import=')) {
   // Never overwrites settings the served editor already has
-  const hasSettings = ['apiConfigured', 'savedConfig', 'profiles', 'customThemes'].some(key => localStorage.getItem(key));
-  if (!hasSettings && confirm('Copy your saved settings and profiles from the old editor page?')) {
+  if (!hasSavedSettings() && confirm('Copy your saved settings and profiles from the old editor page?')) {
     try {
       const settings = JSON.parse(decodeURIComponent(location.hash.slice('#import='.length)));
       Object.entries(settings).forEach(([key, value]) => localStorage.setItem(key, value));
     } catch (err) { console.log('Could not copy settings:', err); }
   }
   history.replaceState(null, '', location.pathname);
+}
+
+// The served editor explains how to copy settings for as long as it has none of its own
+if (location.protocol !== 'file:' && !hasSavedSettings()) {
+  document.getElementById('upgrade-notice').style.display = 'flex';
+  // The copy happens in the old file's tab, so catch up when another tab saves settings
+  window.addEventListener('storage', () => { if (hasSavedSettings()) setTimeout(() => location.reload(), 500); });
 }
 
 // Tells a restarted server that the editor is already open, so it doesn't open another one

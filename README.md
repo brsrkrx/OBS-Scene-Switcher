@@ -23,6 +23,7 @@ Transform your cam shows with dynamic, tip-activated scene transitions! Set diff
 - 🎨 **Beautiful Overlays** - Customizable tip notifications with animations
 - ⏳ **Scene Switch Progress Bar** - A shrinking countdown bar appears at the bottom of the tip popup during the scene switch delay
 - 🎯 **Multiple Platform Support** - Works with Chaturbate, Joystick.tv and Stripchat simultaneously
+- 🧪 **Twitch (beta)** - Bits support has been tested with Twitch's mock server, but not confirmed on a live channel
 - ⚡ **Real-time Response** - Sub-second latency for instant scene changes
 - 🎨 **Theme Editor** - Visual customization - no coding required
 - 🔄 **Auto-Install** - WebSocket library installs automatically
