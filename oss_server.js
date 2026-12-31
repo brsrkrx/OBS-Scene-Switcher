@@ -231,13 +231,20 @@ async function downloadAndUpdate(latestVersion) {
     'oss_editor.html',
     'START_SERVER_WINDOWS.bat',
     'START_SERVER_MAC.command',
-    'README.md'
+    'README.md',
+    'stripchat-extension/README.md',
+    'stripchat-extension/background.js',
+    'stripchat-extension/content.js',
+    'stripchat-extension/manifest.json',
+    'stripchat-extension/options.html',
+    'stripchat-extension/options.js'
   ];
 
   for (const file of files) {
     const url = `https://raw.githubusercontent.com/${GITHUB_REPO}/v${latestVersion}/${file}`;
     const dest = path.join(__dirname, file);
     log(`   Downloading ${file}...`);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
     await downloadFile(url, dest);
   }
 }
