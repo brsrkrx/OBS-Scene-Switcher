@@ -56,6 +56,8 @@ Viewer Tips → Platform API → Scene Switcher → OBS → Scene Change!
 
 ## 🚀 Quick Start
 
+**Already using an older version?** See [Upgrading from an Older Version](#-upgrading-from-an-older-version).
+
 ### **Prerequisites**
 
 - [Node.js](https://nodejs.org/) (v14 or higher) - Click Get Node.js, then download the installer for your OS
@@ -112,6 +114,96 @@ Viewer Tips → Platform API → Scene Switcher → OBS → Scene Change!
    - Click "Apply Changes to OBS"
 
 **Done!** Tips will now trigger automatic scene switches! 🎉
+
+---
+
+## 🆙 Upgrading from an Older Version
+
+Follow this if you used to open `oss_editor.html` as a file, or added `oss_overlay.html` to OBS as a local file. In the new version the server provides both as web addresses:
+
+| | Old | New |
+|---|---|---|
+| Editor | Open the `oss_editor.html` file | `http://localhost:3000/editor.html` (opens when the server starts) |
+| OBS overlay | Browser Source with "Local file" | Browser Source with URL `http://127.0.0.1:3000/overlay.html` |
+
+OBS 33 and newer need this change: an overlay added as a local file can no longer connect to the server.
+
+Your settings and profiles can be copied over, so you don't have to type them in again.
+
+### Before you start
+
+- **Use the same computer and the same browser as before.** Your settings and profiles are stored in the browser, not in the program folder.
+- **Keep the program folder where it is.** Replace the files inside it instead of setting up a new folder.
+- Make a copy of the whole folder as a backup.
+
+### Step 1: Replace the program files
+
+1. Stop the server if it is running (press `Ctrl+C` in its window, or close the window).
+2. Copy the new versions of these files into your folder, replacing the old ones:
+   - `oss_server.js`
+   - `oss_editor.html`
+   - `oss_overlay.html`
+
+Keep your `config.json` (your login details) and `last_applied_config.json` (the settings you last applied).
+
+If the server offered to update when it started and you pressed `Y`, this step is already done.
+
+### Step 2: Start the new server
+
+1. **Windows:** double-click `START_SERVER_WINDOWS.bat`. **Mac:** double-click `START_SERVER_MAC.command`.
+2. After the log level countdown, the editor opens in your browser at `http://localhost:3000/editor.html`.
+
+The server opens your default browser. If you used a different one for the editor before, that's fine: do step 3 in the old one, and open the new address from a bookmark there later.
+
+**The new editor looks empty. This is expected.** Don't fill in anything, save a profile or import a theme yet. If the new editor already has settings of its own, the old ones are not copied.
+
+### Step 3: Copy your settings
+
+Keep the server running, and do this in the browser you used before:
+
+1. Open the **old** editor page, the one that is a file:
+   - If you still have its tab open, reload it.
+   - If not, right-click `oss_editor.html` in your folder, choose **Open with**, and pick your browser.
+2. The page moves to `http://localhost:3000/editor.html` and asks: *"Copy your saved settings and profiles from the old editor page?"*
+3. Click **OK**.
+4. Check that your profiles, scene triggers and Server Setup details are there.
+5. Bookmark the page. Use this address from now on.
+
+The settings in the old page are not deleted. A custom preview background image (Theme tab) is the one thing that isn't copied, so choose it again if you use one.
+
+### Step 4: Update the overlay in OBS
+
+Each scene collection has its own copy of the overlay, so **repeat this in every scene collection that uses it**.
+
+1. Right-click the overlay's Browser Source and choose **Properties**.
+2. Untick **Local file**.
+3. Set **URL** to `http://127.0.0.1:3000/overlay.html`
+4. Check that width is 1920, height is 1080 and **Page permissions** is "Advanced access to OBS".
+5. Click **OK**. If it doesn't connect within a few seconds, open the properties again and click **Refresh cache of current page**.
+
+Make sure the overlay is in every scene you switch between, otherwise alerts and the tip menu don't show there. Add the existing source to those scenes rather than creating a new one.
+
+### Step 5: Check that it works
+
+1. The badge at the top of the editor should show **All Connected**.
+2. If your scene names differ between scene collections, click **Import Scene names from OBS** and pick the right ones.
+3. Click **Apply Changes to OBS**.
+4. Click **Send Test Tip**, enter an amount that triggers a scene, click **OK & Send** and watch OBS switch.
+
+### If something goes wrong
+
+**The old page doesn't move to the new address**
+- Check that the server is running and that you replaced all three files, then open the old page again.
+
+**The new editor is empty, and you were not asked to copy**
+- Check that you opened the old page in the same browser you used before.
+- If you already filled something in or saved a profile in the new editor, the copy is skipped. To start the new editor over: on `http://localhost:3000/editor.html`, press `F12` (Mac: `Cmd+Option+I`), open the **Console** tab, type `localStorage.clear()` and press Enter. This erases only what is in the new editor. Then do step 3 again.
+
+**You clicked Cancel**
+- Open the old page again. It asks again as long as the new editor is empty.
+
+**The overlay doesn't connect**
+- Check that **Local file** is unticked, the URL is exactly as above and the server is running, then click **Refresh cache of current page**.
 
 ---
 
