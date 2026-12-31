@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.4-beta.4] - 2026-12-31
+
+### Fixed
+- The automatic update now downloads the `stripchat-extension` folder
+- If Stripchat is enabled and extension files are missing, the server downloads them when it starts. This also covers installs updated from an older version
+
+### Good to know
+- After an update that changes the extension, click reload for it on your browser's extensions page
+- Updating from 1.1.4-beta.2 or earlier? Read the [1.1.4-beta.3 notes](https://github.com/brsrkrx/OBS-Scene-Switcher/releases/tag/v1.1.4-beta.3) first: the editor and overlay have new addresses
+
+---
+
 ## [1.1.4-beta.3] - 2026-12-31
 
 ### ⚠️ Read before updating
