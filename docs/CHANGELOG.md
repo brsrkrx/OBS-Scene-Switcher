@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-31
+
+Everything since 1.1.4-beta.1.
+
+### ⚠️ Read before updating
+- **The editor now opens at a new address, and looks empty the first time.** Your settings are not lost. Before filling in anything, open the `oss_editor.html` file from your program folder in the browser you used before, and click OK when asked to copy
+- **In OBS, the overlay should now be added by URL** (`http://127.0.0.1:3000/overlay.html`) instead of as a local file. OBS 33 and newer require it
+- **Stripchat now needs the companion browser extension.** The server downloads the `stripchat-extension` folder if it is missing; you add it to your browser once
+- Full steps: [Upgrading from an Older Version](https://github.com/brsrkrx/OBS-Scene-Switcher#-upgrading-from-an-older-version)
+
+### Added
+- 🎯 **Main Goal** - Set a token goal and a goal scene. Each site you tick counts toward it separately, switches to the goal scene when it gets there, and has its own Reset button
+- 🗂️ **Profiles** - Save multiple named setups and switch between them instantly
+- 🧩 **Stripchat browser extension** - Reads tips from your own chat while you broadcast, with connection status
+- 🖥️ **The editor opens by itself** when the server starts, unless it is already open
+- ✨ **Blink setting** - The blink on scene switches can now be turned off
+
+### Changed
+- The lowest supported OBS version is 27.2.4
+- More detailed tip logging at log level 2
+
+### Fixed
+- Overlay could not connect to the server on OBS 33 and newer
+- Chaturbate polling address was malformed, which could cause missed events
+- Tips that arrived while the overlay was disconnected are now delivered when it reconnects
+- Applied settings were not reloaded after a server restart
+- Importing a theme did not apply all of its settings
+- Credentials are saved as you type, and the profile list shows the last applied profile after a reload
+
+### Known issues
+- A Chaturbate tip sent about a second after the viewer enters can be missed
+- Twitch is in beta: tested with Twitch's mock server, not confirmed on a live channel
+
+---
+
 ## [1.1.4-beta.4] - 2026-12-31
 
 ### Fixed
